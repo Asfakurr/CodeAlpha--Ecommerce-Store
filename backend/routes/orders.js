@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, run, withTransaction } = require('../db/database');
 const { AppError } = require('../middleware/errorHandler');
+const { optionalAuth, requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -9,21 +10,33 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Validate checkout payload and normalize duplicate product entries.
  */
-function validateOrderPayload(body) {
+function validateOrderPayload(body, currentUser = null) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new AppError(400, 'Request body must be a JSON object');
   }
 
   const errors = [];
 
-  const customerName = typeof body.customerName === 'string' ? body.customerName.trim() : '';
+  const rawName =
+    body.customerName !== undefined
+      ? body.customerName
+      : currentUser
+        ? currentUser.name
+        : '';
+  const customerName = typeof rawName === 'string' ? rawName.trim() : '';
   if (!customerName) {
     errors.push('customerName is required');
   } else if (customerName.length > 120) {
     errors.push('customerName must be 120 characters or fewer');
   }
 
-  const customerEmail = typeof body.customerEmail === 'string' ? body.customerEmail.trim() : '';
+  const rawEmail =
+    body.customerEmail !== undefined
+      ? body.customerEmail
+      : currentUser
+        ? currentUser.email
+        : '';
+  const customerEmail = typeof rawEmail === 'string' ? rawEmail.trim() : '';
   if (!customerEmail || !EMAIL_PATTERN.test(customerEmail)) {
     errors.push('A valid customerEmail is required');
   }
@@ -79,18 +92,22 @@ function validateOrderPayload(body) {
   };
 }
 
-// GET /api/orders - List recent orders with line items
-router.get('/', async (_req, res) => {
-  const orders = await all(
-    `SELECT id, customer_name, customer_email, shipping_address, total_amount, status, created_at
-     FROM orders
-     ORDER BY id DESC`
-  );
+/**
+ * Fetch and attach order_items to a list of order rows.
+ */
+async function attachItemsToOrders(orders) {
+  if (orders.length === 0) {
+    return [];
+  }
 
+  const placeholders = orders.map(() => '?').join(', ');
+  const orderIds = orders.map((order) => order.id);
   const items = await all(
     `SELECT id, order_id, product_id, product_name, unit_price, quantity
      FROM order_items
-     ORDER BY id ASC`
+     WHERE order_id IN (${placeholders})
+     ORDER BY id ASC`,
+    orderIds
   );
 
   const itemsByOrderId = new Map();
@@ -101,11 +118,35 @@ router.get('/', async (_req, res) => {
     itemsByOrderId.get(item.order_id).push(item);
   }
 
-  const enrichedOrders = orders.map((order) => ({
+  return orders.map((order) => ({
     ...order,
     items: itemsByOrderId.get(order.id) || [],
   }));
+}
 
+// GET /api/orders - List recent orders with line items
+router.get('/', async (_req, res) => {
+  const orders = await all(
+    `SELECT id, user_id, customer_name, customer_email, shipping_address, total_amount, status, created_at
+     FROM orders
+     ORDER BY id DESC`
+  );
+
+  const enrichedOrders = await attachItemsToOrders(orders);
+  res.status(200).json({ orders: enrichedOrders });
+});
+
+// GET /api/orders/my - List orders belonging to the authenticated user
+router.get('/my', requireAuth, async (req, res) => {
+  const orders = await all(
+    `SELECT id, user_id, customer_name, customer_email, shipping_address, total_amount, status, created_at
+     FROM orders
+     WHERE user_id = ?
+     ORDER BY id DESC`,
+    [req.user.id]
+  );
+
+  const enrichedOrders = await attachItemsToOrders(orders);
   res.status(200).json({ orders: enrichedOrders });
 });
 
@@ -117,7 +158,7 @@ router.get('/:id', async (req, res) => {
   }
 
   const order = await get(
-    `SELECT id, customer_name, customer_email, shipping_address, total_amount, status, created_at
+    `SELECT id, user_id, customer_name, customer_email, shipping_address, total_amount, status, created_at
      FROM orders
      WHERE id = ?`,
     [id]
@@ -138,9 +179,10 @@ router.get('/:id', async (req, res) => {
   res.status(200).json({ order: { ...order, items } });
 });
 
-// POST /api/orders - Create a new order and persist items in SQLite
-router.post('/', async (req, res) => {
-  const orderInput = validateOrderPayload(req.body);
+// POST /api/orders - Create a new order (associates user_id when authenticated; allows guest checkout)
+router.post('/', optionalAuth, async (req, res) => {
+  const orderInput = validateOrderPayload(req.body, req.user);
+  const userId = req.user ? req.user.id : null;
 
   const createdOrder = await withTransaction(async () => {
     const resolvedItems = [];
@@ -177,9 +219,10 @@ router.post('/', async (req, res) => {
     totalAmount = Math.round(totalAmount * 100) / 100;
 
     const orderResult = await run(
-      `INSERT INTO orders (customer_name, customer_email, shipping_address, total_amount, status)
-       VALUES (?, ?, ?, ?, 'confirmed')`,
+      `INSERT INTO orders (user_id, customer_name, customer_email, shipping_address, total_amount, status)
+       VALUES (?, ?, ?, ?, ?, 'confirmed')`,
       [
+        userId,
         orderInput.customerName,
         orderInput.customerEmail,
         orderInput.shippingAddress,
@@ -205,7 +248,7 @@ router.post('/', async (req, res) => {
     }
 
     const order = await get(
-      `SELECT id, customer_name, customer_email, shipping_address, total_amount, status, created_at
+      `SELECT id, user_id, customer_name, customer_email, shipping_address, total_amount, status, created_at
        FROM orders
        WHERE id = ?`,
       [orderId]

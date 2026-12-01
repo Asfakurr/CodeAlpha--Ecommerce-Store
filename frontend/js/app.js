@@ -7,6 +7,8 @@ const state = {
   selectedCategory: 'All',
   searchQuery: '',
   cart: loadCart(),
+  user: null,
+  authMode: 'login',
 };
 
 const elements = {
@@ -15,6 +17,7 @@ const elements = {
   resultsSummary: document.getElementById('results-summary'),
   statusBanner: document.getElementById('status-banner'),
   searchInput: document.getElementById('search-input'),
+  authControls: document.getElementById('auth-controls'),
   cartToggleBtn: document.getElementById('cart-toggle-btn'),
   cartCountBadge: document.getElementById('cart-count-badge'),
   cartBackdrop: document.getElementById('cart-backdrop'),
@@ -30,12 +33,29 @@ const elements = {
   checkoutModal: document.getElementById('checkout-modal'),
   closeCheckoutModal: document.getElementById('close-checkout-modal'),
   checkoutFormView: document.getElementById('checkout-form-view'),
+  checkoutAccountHint: document.getElementById('checkout-account-hint'),
   checkoutSummary: document.getElementById('checkout-summary'),
   checkoutForm: document.getElementById('checkout-form'),
+  customerNameInput: document.getElementById('customer-name'),
+  customerEmailInput: document.getElementById('customer-email'),
   checkoutError: document.getElementById('checkout-error'),
   cancelCheckoutBtn: document.getElementById('cancel-checkout-btn'),
   submitOrderBtn: document.getElementById('submit-order-btn'),
   orderConfirmationView: document.getElementById('order-confirmation-view'),
+  authModal: document.getElementById('auth-modal'),
+  closeAuthModal: document.getElementById('close-auth-modal'),
+  authTabLogin: document.getElementById('auth-tab-login'),
+  authTabRegister: document.getElementById('auth-tab-register'),
+  authForm: document.getElementById('auth-form'),
+  authNameGroup: document.getElementById('auth-name-group'),
+  authNameInput: document.getElementById('auth-name'),
+  authEmailInput: document.getElementById('auth-email'),
+  authPasswordInput: document.getElementById('auth-password'),
+  authError: document.getElementById('auth-error'),
+  authSubmitBtn: document.getElementById('auth-submit-btn'),
+  ordersModal: document.getElementById('orders-modal'),
+  closeOrdersModal: document.getElementById('close-orders-modal'),
+  ordersList: document.getElementById('orders-list'),
   toast: document.getElementById('toast'),
 };
 
@@ -345,8 +365,173 @@ function syncBodyScrollLock() {
   const anyOverlayOpen =
     !elements.productModal.classList.contains('hidden') ||
     !elements.cartDrawer.classList.contains('hidden') ||
-    !elements.checkoutModal.classList.contains('hidden');
+    !elements.checkoutModal.classList.contains('hidden') ||
+    !elements.authModal.classList.contains('hidden') ||
+    !elements.ordersModal.classList.contains('hidden');
   document.body.classList.toggle('no-scroll', anyOverlayOpen);
+}
+
+function renderAuthControls() {
+  if (!state.user) {
+    elements.authControls.innerHTML = `
+      <button id="open-auth-btn" class="btn btn-secondary" type="button">Login / Register</button>
+    `;
+    return;
+  }
+
+  elements.authControls.innerHTML = `
+    <span class="auth-user-name" title="${escapeHtml(state.user.email)}">Hi, ${escapeHtml(state.user.name)}</span>
+    <button id="my-orders-btn" class="btn btn-secondary" type="button">My Orders</button>
+    <button id="logout-btn" class="btn btn-secondary" type="button">Logout</button>
+  `;
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode === 'register' ? 'register' : 'login';
+  const isRegister = state.authMode === 'register';
+
+  elements.authTabLogin.classList.toggle('active', !isRegister);
+  elements.authTabRegister.classList.toggle('active', isRegister);
+  elements.authTabLogin.setAttribute('aria-selected', String(!isRegister));
+  elements.authTabRegister.setAttribute('aria-selected', String(isRegister));
+
+  elements.authNameGroup.classList.toggle('hidden', !isRegister);
+  elements.authPasswordInput.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+  elements.authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Login';
+  elements.authError.classList.add('hidden');
+}
+
+function openAuthModal(mode = 'login') {
+  setAuthMode(mode);
+  elements.authForm.reset();
+  elements.authError.classList.add('hidden');
+  elements.authModal.classList.remove('hidden');
+  syncBodyScrollLock();
+}
+
+function closeAuthModal() {
+  elements.authModal.classList.add('hidden');
+  syncBodyScrollLock();
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  elements.authError.classList.add('hidden');
+
+  const isRegister = state.authMode === 'register';
+  const name = elements.authNameInput.value.trim();
+  const email = elements.authEmailInput.value.trim();
+  const password = elements.authPasswordInput.value;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (isRegister && !name) {
+    elements.authError.textContent = 'Please enter your full name.';
+    elements.authError.classList.remove('hidden');
+    return;
+  }
+  if (!email || !emailPattern.test(email)) {
+    elements.authError.textContent = 'Please enter a valid email address.';
+    elements.authError.classList.remove('hidden');
+    return;
+  }
+  if (!password || (isRegister && password.length < 6)) {
+    elements.authError.textContent = isRegister
+      ? 'Password must be at least 6 characters.'
+      : 'Please enter your password.';
+    elements.authError.classList.remove('hidden');
+    return;
+  }
+
+  elements.authSubmitBtn.disabled = true;
+  elements.authSubmitBtn.textContent = isRegister ? 'Creating Account...' : 'Logging in...';
+
+  try {
+    const result = isRegister
+      ? await window.StoreAPI.registerUser({ name, email, password })
+      : await window.StoreAPI.loginUser({ email, password });
+
+    window.StoreAPI.setAuthToken(result.token);
+    state.user = result.user;
+    renderAuthControls();
+    closeAuthModal();
+    showToast(isRegister ? `Welcome, ${result.user.name}!` : `Signed in as ${result.user.name}`);
+  } catch (err) {
+    elements.authError.textContent = err.message;
+    elements.authError.classList.remove('hidden');
+  } finally {
+    elements.authSubmitBtn.disabled = false;
+    elements.authSubmitBtn.textContent = isRegister ? 'Create Account' : 'Login';
+  }
+}
+
+function handleLogout() {
+  window.StoreAPI.clearAuthToken();
+  state.user = null;
+  renderAuthControls();
+  closeOrdersModal();
+  showToast('Logged out');
+}
+
+async function openOrdersModal() {
+  if (!state.user) {
+    openAuthModal('login');
+    return;
+  }
+
+  elements.ordersList.innerHTML = '<p>Loading your orders...</p>';
+  elements.ordersModal.classList.remove('hidden');
+  syncBodyScrollLock();
+
+  try {
+    const orders = await window.StoreAPI.fetchMyOrders();
+    if (orders.length === 0) {
+      elements.ordersList.innerHTML = `
+        <div class="cart-empty">
+          <p>You haven't placed any orders yet.</p>
+        </div>
+      `;
+      return;
+    }
+
+    elements.ordersList.innerHTML = orders
+      .map((order) => {
+        const itemsHtml = order.items
+          .map(
+            (item) => `
+            <div class="checkout-summary-row">
+              <span>${escapeHtml(item.product_name)} &times; ${item.quantity}</span>
+              <span>${formatCurrency(item.unit_price * item.quantity)}</span>
+            </div>
+          `
+          )
+          .join('');
+
+        return `
+          <div class="order-card" data-order-id="${order.id}">
+            <div class="order-card-header">
+              <strong>Order #${order.id}</strong>
+              <span class="confirmation-badge">${escapeHtml(order.status)}</span>
+            </div>
+            <p class="order-card-meta">Placed ${escapeHtml(order.created_at)} · Ship to: ${escapeHtml(order.shipping_address)}</p>
+            <div class="checkout-summary">
+              ${itemsHtml}
+              <div class="checkout-summary-row checkout-summary-total">
+                <span>Total</span>
+                <span>${formatCurrency(order.total_amount)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    elements.ordersList.innerHTML = `<p class="form-error">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+function closeOrdersModal() {
+  elements.ordersModal.classList.add('hidden');
+  syncBodyScrollLock();
 }
 
 async function openProductDetails(productId) {
@@ -441,6 +626,18 @@ function openCheckoutModal() {
   elements.checkoutFormView.classList.remove('hidden');
   elements.orderConfirmationView.classList.add('hidden');
   elements.checkoutModal.setAttribute('aria-labelledby', 'checkout-modal-title');
+
+  if (state.user) {
+    elements.checkoutAccountHint.textContent = `Signed in as ${state.user.name} (${state.user.email}). Your order will be saved to your account.`;
+    if (!elements.customerNameInput.value.trim()) {
+      elements.customerNameInput.value = state.user.name;
+    }
+    if (!elements.customerEmailInput.value.trim()) {
+      elements.customerEmailInput.value = state.user.email;
+    }
+  } else {
+    elements.checkoutAccountHint.textContent = 'Enter your shipping details to complete your order (checking out as guest).';
+  }
 
   const linesHtml = state.cart
     .map(
@@ -661,19 +858,68 @@ function attachEventListeners() {
   });
   elements.checkoutForm.addEventListener('submit', handleCheckoutSubmit);
 
+  elements.authControls.addEventListener('click', (event) => {
+    const target = event.target.closest('button');
+    if (!target) return;
+    if (target.id === 'open-auth-btn') {
+      openAuthModal('login');
+    } else if (target.id === 'my-orders-btn') {
+      openOrdersModal();
+    } else if (target.id === 'logout-btn') {
+      handleLogout();
+    }
+  });
+
+  elements.closeAuthModal.addEventListener('click', closeAuthModal);
+  elements.authModal.addEventListener('click', (event) => {
+    if (event.target === elements.authModal) {
+      closeAuthModal();
+    }
+  });
+  elements.authTabLogin.addEventListener('click', () => setAuthMode('login'));
+  elements.authTabRegister.addEventListener('click', () => setAuthMode('register'));
+  elements.authForm.addEventListener('submit', handleAuthSubmit);
+
+  elements.closeOrdersModal.addEventListener('click', closeOrdersModal);
+  elements.ordersModal.addEventListener('click', (event) => {
+    if (event.target === elements.ordersModal) {
+      closeOrdersModal();
+    }
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       closeProductDetails();
       closeCartDrawer();
       closeCheckoutModal();
+      closeAuthModal();
+      closeOrdersModal();
     }
   });
 }
 
+async function restoreSession() {
+  if (!window.StoreAPI.getAuthToken()) {
+    state.user = null;
+    renderAuthControls();
+    return;
+  }
+
+  try {
+    state.user = await window.StoreAPI.fetchCurrentUser();
+  } catch {
+    window.StoreAPI.clearAuthToken();
+    state.user = null;
+  }
+  renderAuthControls();
+}
+
 async function init() {
   attachEventListeners();
+  renderAuthControls();
   renderCart();
   try {
+    await restoreSession();
     await loadAllProducts();
     await loadFilteredProducts();
   } catch (err) {

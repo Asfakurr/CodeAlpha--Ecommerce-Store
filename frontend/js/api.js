@@ -1,4 +1,26 @@
 const API_BASE = '/api';
+const AUTH_TOKEN_KEY = 'codealpha_store_auth_token';
+
+function getAuthToken() {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setAuthToken(token) {
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
+}
+
+function clearAuthToken() {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+}
+
+function getAuthHeaders() {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 /**
  * Parse API response JSON and throw a descriptive Error on HTTP failures.
@@ -39,11 +61,52 @@ async function fetchProductById(id) {
   return data.product;
 }
 
+async function registerUser({ name, email, password }) {
+  return handleResponse(
+    await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password }),
+    })
+  );
+}
+
+async function loginUser({ email, password }) {
+  return handleResponse(
+    await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+  );
+}
+
+async function fetchCurrentUser() {
+  const data = await handleResponse(
+    await fetch(`${API_BASE}/auth/me`, {
+      headers: getAuthHeaders(),
+    })
+  );
+  return data.user;
+}
+
+async function fetchMyOrders() {
+  const data = await handleResponse(
+    await fetch(`${API_BASE}/orders/my`, {
+      headers: getAuthHeaders(),
+    })
+  );
+  return data.orders;
+}
+
 async function createOrder(orderPayload) {
   const data = await handleResponse(
     await fetch(`${API_BASE}/orders`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(),
+      },
       body: JSON.stringify(orderPayload),
     })
   );
@@ -51,7 +114,14 @@ async function createOrder(orderPayload) {
 }
 
 window.StoreAPI = {
+  getAuthToken,
+  setAuthToken,
+  clearAuthToken,
   fetchProducts,
   fetchProductById,
+  registerUser,
+  loginUser,
+  fetchCurrentUser,
+  fetchMyOrders,
   createOrder,
 };

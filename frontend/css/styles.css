@@ -429,6 +429,83 @@ body.no-scroll {
   max-width: 540px;
 }
 
+.modal-auth {
+  max-width: 440px;
+}
+
+/* Header Auth Controls */
+.auth-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.auth-user-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Auth Modal Tabs */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  background: var(--surface-muted);
+  padding: 0.3rem;
+  border-radius: 10px;
+  margin: 0.85rem 0 1rem;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* My Orders List */
+.orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.order-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  background: var(--bg);
+}
+
+.order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.order-card-meta {
+  margin: 0 0 0.55rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
 .icon-close {
   position: absolute;
   top: 0.9rem;
@@ -766,9 +843,12 @@ body.no-scroll {
 
   .header-actions {
     width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
   }
 
   .search-box {
+    flex: 1 1 100%;
     max-width: none;
   }
 

@@ -11,7 +11,8 @@ This project provides a clean, separated full-stack e-commerce application demon
 - **Product Catalog:** Browse seeded products with local SVG illustrations, live stock indicators, category filtering, and keyword search.
 - **Product Details:** Inspect full product descriptions, prices, and available stock in a detail modal, and add custom quantities to the cart.
 - **Shopping Cart:** Add products, increment/decrement quantities (capped at available stock), remove items, clear the cart, view live subtotals and total, and persist the cart across page refreshes with `localStorage`.
-- **Checkout & Orders:** Validate customer details on both client and server, compute order totals server-side from SQLite product prices, verify and decrement stock atomically inside a SQLite transaction, persist orders and order items, and display an order confirmation summary.
+- **Checkout & Orders:** Validate customer details on both client and server, compute order totals server-side from SQLite product prices, verify and decrement stock atomically inside a SQLite transaction, associate authenticated orders with the signed-in user (while still supporting guest checkout), persist orders and order items, and display an order confirmation summary.
+- **User Authentication & Order History:** Register and log in with email and password (salted `crypto.scrypt` hashing + HMAC-SHA256 bearer tokens), auto-fill checkout details when signed in, and view past account orders in **My Orders**.
 - **Product Management API:** Full CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE`) with validation and structured JSON error responses.
 
 ## Technology Stack
@@ -35,13 +36,17 @@ ecommerce/
 │   ├── server.js                 # Express app setup, middleware, and server startup
 │   ├── db/
 │   │   ├── database.js           # SQLite connection, promise helpers, transaction wrapper
-│   │   ├── init.js               # Database schema initialization (products, orders, order_items)
+│   │   ├── init.js               # Database schema initialization & migration (users, products, orders, order_items)
 │   │   └── seed.js               # Sample product seeder (runs when products table is empty)
 │   ├── middleware/
+│   │   ├── auth.js               # Optional & required Bearer token authentication middleware
 │   │   └── errorHandler.js       # AppError class, 404 handler, and centralized error middleware
-│   └── routes/
-│       ├── products.js           # Product CRUD endpoints (/api/products)
-│       └── orders.js             # Order creation and lookup endpoints (/api/orders)
+│   ├── routes/
+│   │   ├── auth.js               # User registration, login, and profile endpoints (/api/auth)
+│   │   ├── products.js           # Product CRUD endpoints (/api/products)
+│   │   └── orders.js             # Order creation, user order history, and lookup endpoints (/api/orders)
+│   └── utils/
+│       └── auth.js               # scrypt password hashing and HMAC-SHA256 token helpers
 ├── frontend/
 │   ├── index.html                # Storefront layout, product modal, cart drawer, checkout modal
 │   ├── css/
@@ -73,6 +78,7 @@ Available environment variables:
 
 - `PORT` — HTTP port for the Express server (default: `3000`)
 - `DB_PATH` — Path to the SQLite database file (default: `./data/ecommerce.db`)
+- `AUTH_SECRET` — Secret key used to sign authentication bearer tokens (set a strong random value in `.env`; if omitted, a random per-process key is generated at runtime)
 
 ## Running the Application
 
@@ -104,6 +110,12 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
 
 - `GET /api/health` — Returns `{ "status": "ok" }`.
 
+### Authentication
+
+- `POST /api/auth/register` — Register a new user (`name`, `email`, `password` >= 6 chars). Returns `201` with `{ user, token }` (`409` if email is already registered).
+- `POST /api/auth/login` — Authenticate an existing user (`email`, `password`). Returns `200` with `{ user, token }` (`401` on invalid credentials).
+- `GET /api/auth/me` — Requires `Authorization: Bearer <token>`. Returns `200` with `{ user }`.
+
 ### Products
 
 - `GET /api/products` — List all products. Supports optional query parameters:
@@ -119,8 +131,9 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
 ### Orders
 
 - `GET /api/orders` — List all orders with their line items.
+- `GET /api/orders/my` — Requires `Authorization: Bearer <token>`. List orders belonging to the authenticated user.
 - `GET /api/orders/:id` — Get a single order and its items by ID.
-- `POST /api/orders` — Create a new order, validate product existence and stock, calculate the total server-side, decrement product stock, and persist the order in SQLite.
+- `POST /api/orders` — Create a new order, validate product existence and stock, calculate the total server-side, decrement product stock, and persist the order in SQLite. If a valid `Authorization: Bearer <token>` header is included, `user_id` is associated with the signed-in user; otherwise it proceeds as a guest order.
   - Required JSON body:
     ```json
     {
@@ -138,7 +151,7 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
 - **Syntax check all JavaScript files:**
 
   ```bash
-  node --check backend/server.js backend/db/database.js backend/db/init.js backend/db/seed.js backend/middleware/errorHandler.js backend/routes/products.js backend/routes/orders.js frontend/js/api.js frontend/js/app.js
+  node --check backend/server.js backend/db/database.js backend/db/init.js backend/db/seed.js backend/middleware/auth.js backend/middleware/errorHandler.js backend/routes/auth.js backend/routes/products.js backend/routes/orders.js backend/utils/auth.js frontend/js/api.js frontend/js/app.js
   ```
 
 - **Quick manual API smoke checks (with server running on port `3002`):**
