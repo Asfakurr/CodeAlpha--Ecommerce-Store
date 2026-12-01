@@ -1,0 +1,157 @@
+# CodeAlpha Store — Simple Full-Stack E-Commerce Store
+
+CodeAlpha Internship Week 1 — Task 1: a beginner-friendly, full-stack e-commerce web application with a RESTful backend, SQLite persistence, and a responsive storefront built with vanilla HTML, CSS, and JavaScript.
+
+## Project Purpose
+
+This project provides a clean, separated full-stack e-commerce application demonstrating REST API design, SQLite database persistence, server-side validation, and a responsive browser storefront without unnecessary frameworks.
+
+## Features
+
+- **Product Catalog:** Browse seeded products with local SVG illustrations, live stock indicators, category filtering, and keyword search.
+- **Product Details:** Inspect full product descriptions, prices, and available stock in a detail modal, and add custom quantities to the cart.
+- **Shopping Cart:** Add products, increment/decrement quantities (capped at available stock), remove items, clear the cart, view live subtotals and total, and persist the cart across page refreshes with `localStorage`.
+- **Checkout & Orders:** Validate customer details on both client and server, compute order totals server-side from SQLite product prices, verify and decrement stock atomically inside a SQLite transaction, persist orders and order items, and display an order confirmation summary.
+- **Product Management API:** Full CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE`) with validation and structured JSON error responses.
+
+## Technology Stack
+
+- **Frontend:** HTML5, CSS3, Vanilla JavaScript
+- **Backend:** Node.js, Express.js (`express`, `cors`, `dotenv`)
+- **Database:** SQLite (`sqlite3`)
+- **Development:** `nodemon`
+
+## Project Structure
+
+```text
+ecommerce/
+├── AGENTS.md
+├── README.md
+├── .env.example
+├── .gitignore
+├── package.json
+├── package-lock.json
+├── backend/
+│   ├── server.js                 # Express app setup, middleware, and server startup
+│   ├── db/
+│   │   ├── database.js           # SQLite connection, promise helpers, transaction wrapper
+│   │   ├── init.js               # Database schema initialization (products, orders, order_items)
+│   │   └── seed.js               # Sample product seeder (runs when products table is empty)
+│   ├── middleware/
+│   │   └── errorHandler.js       # AppError class, 404 handler, and centralized error middleware
+│   └── routes/
+│       ├── products.js           # Product CRUD endpoints (/api/products)
+│       └── orders.js             # Order creation and lookup endpoints (/api/orders)
+├── frontend/
+│   ├── index.html                # Storefront layout, product modal, cart drawer, checkout modal
+│   ├── css/
+│   │   └── styles.css            # Responsive desktop and mobile styling
+│   ├── js/
+│   │   ├── api.js                # Fetch API client helpers
+│   │   └── app.js                # Storefront UI logic and cart state
+│   └── images/                   # Local SVG product illustrations
+└── data/                         # Generated SQLite database file (gitignored)
+```
+
+## Installation
+
+1. **Install dependencies:**
+
+   ```bash
+   npm install
+   ```
+
+## Environment Configuration
+
+Copy `.env.example` to `.env` if you want to customize the server port or database path:
+
+```bash
+cp .env.example .env
+```
+
+Available environment variables:
+
+- `PORT` — HTTP port for the Express server (default: `3000`)
+- `DB_PATH` — Path to the SQLite database file (default: `./data/ecommerce.db`)
+
+## Running the Application
+
+- **Production / standard start:**
+
+  ```bash
+  npm start
+  ```
+
+- **Development mode (auto-restarts on file changes with `nodemon`):**
+
+  ```bash
+  npm run dev
+  ```
+
+  If port `3000` is already in use on your machine, start on another port (or update `PORT` in `.env`):
+
+  ```bash
+  PORT=3002 npm run dev
+  ```
+
+Once running, open `http://localhost:<PORT>` (for example, `http://localhost:3000` or `http://localhost:3002`) in your browser.
+
+## API Endpoints
+
+All API responses return JSON with appropriate HTTP status codes (`200`, `201`, `400`, `404`, `500`).
+
+### Health Check
+
+- `GET /api/health` — Returns `{ "status": "ok" }`.
+
+### Products
+
+- `GET /api/products` — List all products. Supports optional query parameters:
+  - `?category=Electronics`
+  - `?search=keyboard`
+- `GET /api/products/:id` — Get a single product by ID.
+- `POST /api/products` — Create a new product.
+  - Required JSON fields: `name` (string), `description` (string), `price` (number >= 0), `category` (string), `stock` (integer >= 0).
+  - Optional: `image_url` (string starting with `/images/`, `http://`, or `https://`; defaults to `/images/placeholder.svg`).
+- `PUT /api/products/:id` — Update one or more fields of an existing product.
+- `DELETE /api/products/:id` — Delete a product by ID.
+
+### Orders
+
+- `GET /api/orders` — List all orders with their line items.
+- `GET /api/orders/:id` — Get a single order and its items by ID.
+- `POST /api/orders` — Create a new order, validate product existence and stock, calculate the total server-side, decrement product stock, and persist the order in SQLite.
+  - Required JSON body:
+    ```json
+    {
+      "customerName": "Alex Morgan",
+      "customerEmail": "alex@example.com",
+      "shippingAddress": "123 Main Street, New York, NY 10001",
+      "items": [
+        { "productId": 1, "quantity": 2 }
+      ]
+    }
+    ```
+
+## Testing
+
+- **Syntax check all JavaScript files:**
+
+  ```bash
+  node --check backend/server.js backend/db/database.js backend/db/init.js backend/db/seed.js backend/middleware/errorHandler.js backend/routes/products.js backend/routes/orders.js frontend/js/api.js frontend/js/app.js
+  ```
+
+- **Quick manual API smoke checks (with server running on port `3002`):**
+
+  ```bash
+  curl http://localhost:3002/api/health
+  curl http://localhost:3002/api/products
+  curl "http://localhost:3002/api/products?category=Electronics"
+  curl http://localhost:3002/api/orders
+  ```
+
+## Local Development Notes
+
+- **Database initialization & seeding:** On first startup, `backend/db/init.js` creates the `products`, `orders`, and `order_items` tables and `backend/db/seed.js` inserts 8 sample products if `products` is empty. To reset the database to its fresh seeded state, stop the server, delete `data/ecommerce.db`, and restart.
+- **Port conflicts:** If `PORT=3000` is occupied by another service (such as Docker Desktop or another local app), the server exits with `EADDRINUSE`. Set a free port in `.env` or run `PORT=3002 npm run dev`.
+- **Do not commit local artifacts:** `.env`, `node_modules/`, and `data/*.db` files are excluded via `.gitignore`.
