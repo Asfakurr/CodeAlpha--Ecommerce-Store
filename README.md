@@ -6,6 +6,26 @@ CodeAlpha Internship — Task 1: a beginner-friendly, full-stack e-commerce web 
 
 This project provides a clean, separated full-stack e-commerce application demonstrating REST API design, SQLite database persistence, server-side validation, and a responsive browser storefront without unnecessary frameworks.
 
+## How It Is Built
+
+The application follows a simple three-layer structure:
+
+- **Frontend:** HTML5, CSS3, and vanilla JavaScript provide the storefront, product catalog, product details, shopping cart, authentication UI, checkout, and order history.
+- **Backend:** Node.js with Express.js provides the REST API, authentication, validation, product management, and order processing.
+- **Database:** SQLite stores users, products, orders, and order items.
+- **Communication:** The browser communicates with the Express backend through JSON-based HTTP requests.
+- **Cart:** Shopping cart state is maintained in the browser with `localStorage`; completed orders are persisted in SQLite.
+
+The backend handles business rules such as request validation, server-side order totals, stock checks, and transactional inventory updates.
+
+## Agentic Development
+
+This project was developed using an agent-assisted, human-directed software development workflow. AI coding agents were used for project planning, codebase analysis, implementation, debugging, security review, testing, and documentation.
+
+The developer remained responsible for requirements, architecture, scope, review, and final decisions. Agent-assisted changes were inspected and verified before being kept in the repository.
+
+The `AGENTS.md` file defines the project development rules, while `.agent-ops/reports/TASK-1-VERIFICATION.md` records the final Task 1 verification scope.
+
 ## Features
 
 - **Product Catalog:** Browse seeded products with local SVG illustrations, live stock indicators, category filtering, and keyword search.
@@ -15,6 +35,7 @@ This project provides a clean, separated full-stack e-commerce application demon
 - **User Authentication & Order History:** Register and log in with email and password (salted `crypto.scrypt` hashing + HMAC-SHA256 bearer tokens), auto-fill checkout details when signed in, and view past account orders in **My Orders**.
 - **Product Management API:** Public product reads plus authenticated create, update, and delete endpoints with validation and structured JSON error responses.
 - **Order Privacy:** Order history and individual order details require authentication, and users can only access orders belonging to their account.
+- **Agent-Assisted Development:** Built with an agentic development workflow while keeping architecture, scope, review, and final decisions human-directed.
 
 ## Technology Stack
 
@@ -173,6 +194,14 @@ API responses return JSON with appropriate HTTP status codes (`200`, `201`, `400
   curl http://localhost:3002/api/products
   curl "http://localhost:3002/api/products?category=Electronics"
   ```
+
+## Development Workflow
+
+1. Install dependencies with `npm install`.
+2. Configure `.env` when custom environment values are needed.
+3. Start the application with `npm run dev` for development or `npm start` for a standard run.
+4. Run `npm test` after changes to verify API behavior.
+5. Keep generated database files and local environment files out of Git.
 
 ## Local Development Notes
 
