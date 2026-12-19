@@ -1,15 +1,22 @@
 {
   "name": "ecommerce",
   "version": "1.0.0",
-  "description": "",
+  "description": "A beginner-friendly full-stack e-commerce store built for the CodeAlpha internship using Express.js, SQLite, HTML, CSS, and vanilla JavaScript.",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
     "dev": "nodemon backend/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/api.test.js"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "ecommerce",
+    "express",
+    "sqlite",
+    "javascript",
+    "codealpha",
+    "full-stack"
+  ],
+  "author": "Asfakur Rohman",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
