@@ -1,6 +1,6 @@
 # CodeAlpha Store — Simple Full-Stack E-Commerce Store
 
-CodeAlpha Internship Week 1 — Task 1: a beginner-friendly, full-stack e-commerce web application with a RESTful backend, SQLite persistence, and a responsive storefront built with vanilla HTML, CSS, and JavaScript.
+CodeAlpha Internship — Task 1: a beginner-friendly, full-stack e-commerce web application with a RESTful backend, SQLite persistence, and a responsive storefront built with vanilla HTML, CSS, and JavaScript.
 
 ## Project Purpose
 
@@ -13,7 +13,8 @@ This project provides a clean, separated full-stack e-commerce application demon
 - **Shopping Cart:** Add products, increment/decrement quantities (capped at available stock), remove items, clear the cart, view live subtotals and total, and persist the cart across page refreshes with `localStorage`.
 - **Checkout & Orders:** Validate customer details on both client and server, compute order totals server-side from SQLite product prices, verify and decrement stock atomically inside a SQLite transaction, associate authenticated orders with the signed-in user (while still supporting guest checkout), persist orders and order items, and display an order confirmation summary.
 - **User Authentication & Order History:** Register and log in with email and password (salted `crypto.scrypt` hashing + HMAC-SHA256 bearer tokens), auto-fill checkout details when signed in, and view past account orders in **My Orders**.
-- **Product Management API:** Full CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE`) with validation and structured JSON error responses.
+- **Product Management API:** Public product reads plus authenticated create, update, and delete endpoints with validation and structured JSON error responses.
+- **Order Privacy:** Order history and individual order details require authentication, and users can only access orders belonging to their account.
 
 ## Technology Stack
 
@@ -78,7 +79,8 @@ Available environment variables:
 
 - `PORT` — HTTP port for the Express server (default: `3000`)
 - `DB_PATH` — Path to the SQLite database file (default: `./data/ecommerce.db`)
-- `AUTH_SECRET` — Secret key used to sign authentication bearer tokens (set a strong random value in `.env`; if omitted, a random per-process key is generated at runtime)
+- `AUTH_SECRET` — Secret key used to sign authentication bearer tokens. Required when `NODE_ENV=production`.
+- `FRONTEND_ORIGIN` — Optional allowed browser origin for CORS, for example `http://localhost:3000`.
 
 ## Running the Application
 
@@ -122,17 +124,16 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
   - `?category=Electronics`
   - `?search=keyboard`
 - `GET /api/products/:id` — Get a single product by ID.
-- `POST /api/products` — Create a new product.
+- `POST /api/products` — Create a new product. Requires `Authorization: Bearer <token>`.
   - Required JSON fields: `name` (string), `description` (string), `price` (number >= 0), `category` (string), `stock` (integer >= 0).
   - Optional: `image_url` (string starting with `/images/`, `http://`, or `https://`; defaults to `/images/placeholder.svg`).
-- `PUT /api/products/:id` — Update one or more fields of an existing product.
-- `DELETE /api/products/:id` — Delete a product by ID.
+- `PUT /api/products/:id` — Update one or more fields of an existing product. Requires `Authorization: Bearer <token>`.
+- `DELETE /api/products/:id` — Delete a product by ID. Requires `Authorization: Bearer <token>`.
 
 ### Orders
 
-- `GET /api/orders` — List all orders with their line items.
 - `GET /api/orders/my` — Requires `Authorization: Bearer <token>`. List orders belonging to the authenticated user.
-- `GET /api/orders/:id` — Get a single order and its items by ID.
+- `GET /api/orders/:id` — Requires `Authorization: Bearer <token>` and only returns an order owned by that authenticated user.
 - `POST /api/orders` — Create a new order, validate product existence and stock, calculate the total server-side, decrement product stock, and persist the order in SQLite. If a valid `Authorization: Bearer <token>` header is included, `user_id` is associated with the signed-in user; otherwise it proceeds as a guest order.
   - Required JSON body:
     ```json
@@ -148,6 +149,12 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
 
 ## Testing
 
+- **Automated API integration tests:**
+
+  ```bash
+  npm test
+  ```
+
 - **Syntax check all JavaScript files:**
 
   ```bash
@@ -160,7 +167,6 @@ All API responses return JSON with appropriate HTTP status codes (`200`, `201`, 
   curl http://localhost:3002/api/health
   curl http://localhost:3002/api/products
   curl "http://localhost:3002/api/products?category=Electronics"
-  curl http://localhost:3002/api/orders
   ```
 
 ## Local Development Notes
