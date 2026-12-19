@@ -10,6 +10,7 @@ Build a simple full-stack e-commerce store for the CodeAlpha internship.
 - API: REST
 - Development: VS Code
 - Package manager: npm
+- Development approach: Agent-assisted, human-directed
 
 ## Development Rules
 
