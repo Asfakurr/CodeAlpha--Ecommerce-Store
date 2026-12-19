@@ -15,7 +15,12 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const frontendDir = path.resolve(__dirname, '../frontend');
 
-app.use(cors());
+const allowedOrigin = process.env.FRONTEND_ORIGIN;
+app.use(
+  cors({
+    origin: allowedOrigin || true,
+  })
+);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
