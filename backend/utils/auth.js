@@ -7,6 +7,9 @@ let runtimeFallbackSecret = null;
 
 function getAuthSecret() {
   const envSecret = process.env.AUTH_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!envSecret || envSecret.trim().length === 0)) {
+    throw new Error('AUTH_SECRET must be set in production');
+  }
   if (typeof envSecret === 'string' && envSecret.trim().length > 0) {
     return envSecret.trim();
   }
