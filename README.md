@@ -106,7 +106,7 @@ Once running, open `http://localhost:<PORT>` (for example, `http://localhost:300
 
 ## API Endpoints
 
-All API responses return JSON with appropriate HTTP status codes (`200`, `201`, `400`, `404`, `500`).
+API responses return JSON with appropriate HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
 
 ### Health Check
 
