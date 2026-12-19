@@ -56,6 +56,11 @@ ecommerce/
 │   │   ├── api.js                # Fetch API client helpers
 │   │   └── app.js                # Storefront UI logic and cart state
 │   └── images/                   # Local SVG product illustrations
+├── tests/
+│   └── api.test.js               # Node.js API integration tests
+├── .agent-ops/
+│   └── reports/
+│       └── TASK-1-VERIFICATION.md # Final verification record
 └── data/                         # Generated SQLite database file (gitignored)
 ```
 
