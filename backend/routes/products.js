@@ -1,6 +1,7 @@
 const express = require('express');
 const { all, get, run } = require('../db/database');
 const { AppError } = require('../middleware/errorHandler');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -163,7 +164,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /api/products - Create a new product
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   const data = validateProductPayload(req.body, { isPartial: false });
 
   const result = await run(
@@ -183,7 +184,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT /api/products/:id - Update an existing product
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAuth, async (req, res) => {
   const id = parseProductId(req.params.id);
   const existing = await get('SELECT id FROM products WHERE id = ?', [id]);
   if (!existing) {
@@ -211,7 +212,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE /api/products/:id - Delete a product
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   const id = parseProductId(req.params.id);
   const existing = await get(
     `SELECT id, name, description, price, category, image_url, stock, created_at, updated_at
