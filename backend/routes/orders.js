@@ -124,18 +124,6 @@ async function attachItemsToOrders(orders) {
   }));
 }
 
-// GET /api/orders - List recent orders with line items
-router.get('/', async (_req, res) => {
-  const orders = await all(
-    `SELECT id, user_id, customer_name, customer_email, shipping_address, total_amount, status, created_at
-     FROM orders
-     ORDER BY id DESC`
-  );
-
-  const enrichedOrders = await attachItemsToOrders(orders);
-  res.status(200).json({ orders: enrichedOrders });
-});
-
 // GET /api/orders/my - List orders belonging to the authenticated user
 router.get('/my', requireAuth, async (req, res) => {
   const orders = await all(
@@ -151,7 +139,7 @@ router.get('/my', requireAuth, async (req, res) => {
 });
 
 // GET /api/orders/:id - Get a single order with its items
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     throw new AppError(400, 'Order ID must be a positive integer');
@@ -166,6 +154,10 @@ router.get('/:id', async (req, res) => {
 
   if (!order) {
     throw new AppError(404, `Order with ID ${id} not found`);
+  }
+
+  if (order.user_id !== req.user.id) {
+    throw new AppError(403, 'You do not have access to this order');
   }
 
   const items = await all(
